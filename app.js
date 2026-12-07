@@ -223,21 +223,24 @@ async function saveMeal(e){
    const path=(isFamily?"family/"+familyId:user.id)+"/"+mealId+"-"+Date.now()+"."+ext;
    const up=await db.storage.from(PHOTO_BUCKET).upload(path,optimized,{upsert:true,contentType:optimized.type});
    if(up.error)throw up.error;
-   if(photo_path)await db.storage.from(PHOTO_BUCKET).remove([photo_path]);
+   const previousPhotoPath=photo_path;
+   const u=await db.from("meals").update({photo_path:path}).eq("id",mealId);
+   if(u.error){await db.storage.from(PHOTO_BUCKET).remove([path]);throw u.error}
    photo_path=path;
-   const u=await db.from("meals").update({photo_path}).eq("id",mealId);
-   if(u.error)throw u.error;
+   delete signedPhotos[mealId];
+   if(previousPhotoPath&&previousPhotoPath!==path){const removed=await db.storage.from(PHOTO_BUCKET).remove([previousPhotoPath]);if(removed.error)console.warn("Old meal photo could not be removed:",removed.error)}
+  }
+  const oldIngredientIds=(old?.ingredients||[]).map(i=>i.id).filter(Boolean);
+  if(oldIngredientIds.length){
+   button.textContent="Updating ingredients…";
+   const del=await db.from("meal_ingredients").delete().in("id",oldIngredientIds);
+   if(del.error)throw del.error;
   }
   const rows=ingredients.map(item=>({...item,meal_id:mealId}));
   if(rows.length){
    button.textContent="Saving ingredients…";
    const ins=await db.from("meal_ingredients").insert(rows);
    if(ins.error)throw ins.error;
-  }
-  const oldIngredientIds=(old?.ingredients||[]).map(i=>i.id).filter(Boolean);
-  if(oldIngredientIds.length){
-   const del=await db.from("meal_ingredients").delete().in("id",oldIngredientIds);
-   if(del.error)throw del.error;
   }
   newlyCreatedMealId=null;
   mealFormSnapshot=null;$("#meal-dialog").close();
