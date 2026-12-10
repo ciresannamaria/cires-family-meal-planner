@@ -424,7 +424,7 @@ async function shuffleWeek(){
   const counts=new Map(),lastUsed=new Map(),generated=[],days=singleDay?[shuffleTargetDate]:Array.from({length:7},(_,i)=>dateKey(dayDate(i)));
   for(let dayIndex=0;dayIndex<days.length;dayIndex++){
     const usedToday=new Set();
-    for(const person of targetPeople)for(const slot of ["Breakfast","Lunch","Dinner","Snack"]){
+    for(const person of targetPeople)for(const slot of ["Breakfast","Lunch","Dinner"]){
       let candidates=ownMeals.filter(m=>mealFitsSlot(m,slot)&&mealFitsPerson(m,person));
       if(!candidates.length)continue;
       let available=candidates.filter(m=>!usedToday.has(m.id));if(!available.length)available=candidates;
@@ -442,7 +442,7 @@ async function shuffleWeek(){
   const button=$("#shuffle-generate");button.disabled=true;button.textContent="Creating…";
   try{
     const inserted=await db.from("planned_meals").insert(generated).select("id,meal_id,plan_date,slot,portions,person");if(inserted.error)throw inserted.error;
-    const oldDelete=await db.from("planned_meals").delete().eq("owner_id",user.id).gte("plan_date",startDate).lte("plan_date",endDate).in("person",targetKeys).not("id","in","("+inserted.data.map(x=>x.id).join(",")+")");
+    const oldDelete=await db.from("planned_meals").delete().eq("owner_id",user.id).gte("plan_date",startDate).lte("plan_date",endDate).in("person",targetKeys).neq("slot","Snack").not("id","in","("+inserted.data.map(x=>x.id).join(",")+")");
     if(oldDelete.error){await db.from("planned_meals").delete().in("id",inserted.data.map(x=>x.id));throw oldDelete.error}
     planned=planned.filter(e=>e.plan_date<startDate||e.plan_date>endDate||!targetKeys.includes(e.person||"me")).concat(inserted.data);
     drawPlanner();drawShopping();$("#shuffle-dialog").close();shuffleTargetDate=null;
